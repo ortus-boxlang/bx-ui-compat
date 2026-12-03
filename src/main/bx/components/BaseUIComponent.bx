@@ -5,8 +5,11 @@ class {
 
 	/**
 	 * Resolves a component identifier (e.g. "myService", "services.UserService")
-	 * to a web-accessible endpoint URL (/services/UserService.cfc or .bx)
-	 * by instantiating the class and retrieving its relative path from getRunnablePath().
+	 * to a web-accessible endpoint URL (/services/UserService.cfc or .bx).
+	 *
+	 * The class is only *located* -- never instantiated -- since it may require constructor
+	 * arguments or have side effects in its constructor.  The class location comes from the
+	 * runtime's box resolver so no instance is ever created.
 	 *
 	 * @cfcPath The dotted or named component identifier
 	 *
@@ -15,11 +18,16 @@ class {
 	function resolveComponentEndpoint( required string cfcPath ){
 		var clean = trim( cfcPath );
 		var lookupName = reReplaceNoCase( clean, "\.(cfc|bx)$", "" );
+		var context = getBoxContext();
 
-		var instance = null;
-
+		// Ask the box resolver where the class lives.  Passing false for loadClass means we get
+		// the class location (and its resolved file path) without compiling or instantiating anything.
+		var location = null;
 		try {
-			instance = new "#lookupName#"();
+			location = getBoxRuntime()
+				.getClassLocator()
+				.getBoxResolver()
+				.resolve( context, lookupName, context.getCurrentImports(), false, {} );
 		} catch ( any e ) {
 			throw(
 				type = "boxlang.compat.ui.ClassNotFoundException",
@@ -27,19 +35,28 @@ class {
 			);
 		}
 
-		try {
-			var resolvedPath = instance.$bx.invokeTargetMethod( getBoxContext(), "getRunnablePath", [] );
-			if ( !isNull( resolvedPath ) && len( resolvedPath.relativePath() ) ) {
+		if ( !isNull( location ) && location.isPresent() ) {
+			var resolvedPath = location.get().resolvedFilePath();
+			if ( !isNull( resolvedPath ) && !isNull( resolvedPath.relativePath() ) && len( resolvedPath.relativePath() ) ) {
 				var rel = replace( resolvedPath.relativePath(), "\", "/", "all" );
 				return rel.startsWith( "/" ) ? rel : "/" & rel;
 			}
-		} catch ( any e ) {
-			// Fall back to meta
 		}
 
-		var meta = getMetaData( instance );
-		if ( isStruct( meta ) && structKeyExists( meta, "name" ) && structKeyExists( meta, "path" ) && len( meta.path ) ) {
-			var ext = listLast( meta.path, "." );
+		// Fall back to the class metadata, which is also read statically without instantiation.
+		// This covers classes resolved from an import where no physical file path is available.
+		var meta = null;
+		try {
+			meta = getClassMetadata( lookupName );
+		} catch ( any e ) {
+			throw(
+				type = "boxlang.compat.ui.ClassNotFoundException",
+				message = "Could not locate component [#clean#]: " & e.message
+			);
+		}
+
+		if ( isStruct( meta ) && structKeyExists( meta, "name" ) && len( meta.name ) ) {
+			var ext = structKeyExists( meta, "path" ) && len( meta.path ) && listLen( meta.path, "." ) > 1 ? listLast( meta.path, "." ) : "cfc";
 			var endpoint = "/" & replace( meta.name, ".", "/", "all" ) & "." & ext;
 			return replace( endpoint, "//", "/", "all" );
 		}

@@ -44,6 +44,8 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		Files.createDirectories( Paths.get( "./services" ) );
 		Files.writeString( Paths.get( "./services/DataService.cfc" ), "component { function getData() { return 1; } }" );
 		Files.writeString( Paths.get( "./services/TestService.cfc" ), "component { function initialize() { return true; } }" );
+		Files.writeString( Paths.get( "./services/ArgsService.cfc" ),
+		    "component { function init( required string apiKey ) { variables.apiKey = arguments.apiKey; } function getData() { return 1; } }" );
 
 		Files.writeString( Paths.get( "./mycomponent.cfc" ), "component { function getData() { return 1; } }" );
 		Files.writeString( Paths.get( "./userservice.cfc" ), "component { function getUsers() { return []; } }" );
@@ -52,6 +54,7 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		Files.writeString( Paths.get( "./test/Service.cfc" ), "component { function getData() { return 1; } }" );
 
 		Files.writeString( Paths.get( "./BoxSample.bx" ), "class { function getData() { return 1; } }" );
+		Files.writeString( Paths.get( "./ArgsSample.bx" ), "class { function init( required string apiKey ) { } }" );
 	}
 
 	@AfterAll
@@ -62,6 +65,7 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		Files.deleteIfExists( Paths.get( "./mycomponent.cfc" ) );
 		Files.deleteIfExists( Paths.get( "./userservice.cfc" ) );
 		Files.deleteIfExists( Paths.get( "./BoxSample.bx" ) );
+		Files.deleteIfExists( Paths.get( "./ArgsSample.bx" ) );
 	}
 
 	private static void deleteIfExists( Path path ) throws IOException {
@@ -244,6 +248,39 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 
 		String output = variables.getAsString( Key.of( "result" ) );
 		assertThat( output ).contains( "this.cfcPath = '/BoxSample.bx'" );
+	}
+
+	@DisplayName( "It resolves the endpoint of a CFC which requires constructor arguments" )
+	@Test
+	public void testCFCWithConstructorArgs() {
+		runtime.executeSource(
+		    """
+		    bx:ajaxproxy cfc="services.ArgsService" jsclassname="ArgsProxy" {
+		    }
+		    result = getBoxContext().getBuffer().toString()
+		    """,
+		    context
+		);
+
+		String output = variables.getAsString( Key.of( "result" ) );
+		assertThat( output ).contains( "class ArgsProxy" );
+		assertThat( output ).contains( "this.cfcPath = '/services/ArgsService.cfc'" );
+	}
+
+	@DisplayName( "It resolves the endpoint of a BoxLang class which requires constructor arguments" )
+	@Test
+	public void testBoxLangClassWithConstructorArgs() {
+		runtime.executeSource(
+		    """
+		    bx:ajaxproxy cfc="ArgsSample" {
+		    }
+		    result = getBoxContext().getBuffer().toString()
+		    """,
+		    context
+		);
+
+		String output = variables.getAsString( Key.of( "result" ) );
+		assertThat( output ).contains( "this.cfcPath = '/ArgsSample.bx'" );
 	}
 
 	@DisplayName( "It throws an error when component cannot be located" )
