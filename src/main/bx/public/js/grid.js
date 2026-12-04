@@ -65,6 +65,12 @@
 
 			for (let token of tokens) {
 				token = token.trim();
+				if (!token) continue;
+
+				// Only resolve tokens that are wrapped in {} — literal values are
+				// already embedded as static URL params by the server.
+				if (!token.startsWith("{")) continue;
+
 				// Strip leading { and trailing }
 				token = token.replace(/^\{/, "").replace(/\}$/, "");
 				if (!token) continue;

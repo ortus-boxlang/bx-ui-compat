@@ -57,6 +57,37 @@
 					layoutId + "_area_" + areaIndex + "_" + Date.now();
 			}
 
+			// Resolve bind tokens from data-bind-params, if present
+			const bindParamsStr = targetArea.dataset.bindParams;
+			if (bindParamsStr && window.BXUICompat && window.BXUICompat.Bind && window.BXUICompat.Bind.getBindElementValue) {
+				const tokens = bindParamsStr.split(",");
+				const resolved = [];
+				for (let token of tokens) {
+					token = token.trim();
+					if (!token || !token.startsWith("{")) continue;
+					// Strip braces
+					token = token.replace(/^\{/, "").replace(/\}$/, "");
+					if (!token) continue;
+					let paramName, value;
+					if (token.includes(":")) {
+						const colonPos = token.indexOf(":");
+						const formName = token.substring(0, colonPos);
+						const fieldName = token.substring(colonPos + 1);
+						paramName = fieldName;
+						value = window.BXUICompat.Bind.getBindElementValue(fieldName, formName);
+					} else {
+						paramName = token;
+						value = window.BXUICompat.Bind.getBindElementValue(token, null);
+					}
+					if (value !== null && value !== undefined && value !== "") {
+						resolved.push(encodeURIComponent(paramName) + "=" + encodeURIComponent(value));
+					}
+				}
+				if (resolved.length > 0) {
+					url += (url.includes("?") ? "&" : "?") + resolved.join("&");
+				}
+			}
+
 			return BoxLangAjax.utils.loadIntoContainer(
 				targetArea.id,
 				url,
@@ -401,12 +432,64 @@
 				url,
 			);
 		},
+		// Adobe-compatible tab API aliases
+		selectTab: function (layoutId, tabIndex, url) {
+			return BoxLangAjax.components.layout.switchTab(
+				layoutId,
+				tabIndex,
+				url,
+			);
+		},
+		enableTab: function (layoutId, tabIndex, enabled) {
+			var layout = document.getElementById(layoutId);
+			if (!layout) return false;
+			var headers = layout.querySelectorAll(".bx-tab-header");
+			if (tabIndex >= headers.length) return false;
+			if (enabled === false) {
+				headers[tabIndex].classList.add("disabled");
+			} else {
+				headers[tabIndex].classList.remove("disabled");
+			}
+			return true;
+		},
+		disableTab: function (layoutId, tabIndex) {
+			return window.BXUICompat.Layout.enableTab(layoutId, tabIndex, false);
+		},
+		getTabLayout: function (layoutId) {
+			return document.getElementById(layoutId);
+		},
 		toggleAccordion: function (layoutId, panelIndex, url) {
 			return BoxLangAjax.components.layout.toggleAccordion(
 				layoutId,
 				panelIndex,
 				url,
 			);
+		},
+		// Adobe-compatible accordion API aliases
+		selectAccordion: function (layoutId, panelIndex) {
+			// Expand panel at index, collapse peers if single-expand
+			var layout = document.getElementById(layoutId);
+			if (!layout || !layout.classList.contains("bx-layout-accordion")) return false;
+			// Collapse all peers
+			var panels = layout.querySelectorAll(".bx-accordion-panel");
+			if (panelIndex >= panels.length) return false;
+			panels.forEach(function (p) { p.classList.add("collapsed"); });
+			panels[panelIndex].classList.remove("collapsed");
+			return true;
+		},
+		expandAccordion: function (layoutId, panelIndex) {
+			var layout = document.getElementById(layoutId);
+			if (!layout) return false;
+			var panels = layout.querySelectorAll(".bx-accordion-panel");
+			if (panelIndex >= panels.length) return false;
+			panels[panelIndex].classList.remove("collapsed");
+			return true;
+		},
+		showAccordion: function (layoutId, panelIndex) {
+			return window.BXUICompat.Layout.expandAccordion(layoutId, panelIndex);
+		},
+		getAccordionLayout: function (layoutId) {
+			return document.getElementById(layoutId);
 		},
 		collapseArea: function (layoutId, areaId) {
 			return BoxLangAjax.components.layout.collapseArea(layoutId, areaId);

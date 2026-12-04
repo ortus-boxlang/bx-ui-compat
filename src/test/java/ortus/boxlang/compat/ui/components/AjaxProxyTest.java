@@ -95,11 +95,11 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 
 		String output = variables.getAsString( Key.of( "result" ) );
 		assertThat( output ).contains( "<script type=\"text/javascript\">" );
-		assertThat( output ).contains( "class UserService" );
-		assertThat( output ).contains( "this.cfcPath = '/myapp/components/UserService.cfc'" );
-		assertThat( output ).contains( "window.UserService = new UserService()" );
-		assertThat( output ).contains( "async callMethod(methodName, args = {})" );
-		assertThat( output ).contains( "fetch(url, {" );
+		assertThat( output ).contains( "window.UserService" );
+		assertThat( output ).contains( "cfcPath = '/myapp/components/UserService.cfc'" );
+		assertThat( output ).contains( "BXCFCProxy" );
+		assertThat( output ).contains( "DOMContentLoaded" );
+		assertThat( output ).contains( "callMethod" );
 	}
 
 	@DisplayName( "It can create a CFC proxy with custom class name" )
@@ -115,9 +115,9 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		);
 
 		String output = variables.getAsString( Key.of( "result" ) );
-		assertThat( output ).contains( "class MyDataProxy" );
-		assertThat( output ).contains( "this.cfcPath = '/services/DataService.cfc'" );
-		assertThat( output ).contains( "window.MyDataProxy = new MyDataProxy()" );
+		assertThat( output ).contains( "window.MyDataProxy" );
+		assertThat( output ).contains( "cfcPath = '/services/DataService.cfc'" );
+		assertThat( output ).contains( "BXCFCProxy" );
 	}
 
 	@DisplayName( "It can execute bind expressions for CFC methods" )
@@ -192,7 +192,8 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 
 		String output = variables.getAsString( Key.of( "result" ) );
 		// Should contain both the proxy class definition and bind execution
-		assertThat( output ).contains( "class TestProxy" );
+		assertThat( output ).contains( "window.TestProxy" );
+		assertThat( output ).contains( "BXCFCProxy" );
 		assertThat( output ).contains( "fetch('/services/TestService.cfc'" );
 	}
 
@@ -226,12 +227,10 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		);
 
 		String output = variables.getAsString( Key.of( "result" ) );
-		assertThat( output ).contains( "const response = await fetch(url, {" );
-		assertThat( output ).contains( "method: 'POST'" );
-		assertThat( output ).contains( "body: formData" );
-		assertThat( output ).contains( "'X-Requested-With': 'XMLHttpRequest'" );
-		assertThat( output ).contains( "if (!response.ok)" );
-		assertThat( output ).contains( "HTTP ' + response.status + ': ' + response.statusText" );
+		assertThat( output ).contains( "callMethod" );
+		assertThat( output ).contains( "'POST'" );
+		assertThat( output ).contains( "X-Requested-With" );
+		assertThat( output ).contains( "doFetch" );
 	}
 
 	@DisplayName( "It detects BoxLang .bx classes and uses .bx endpoint" )
@@ -247,7 +246,7 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		);
 
 		String output = variables.getAsString( Key.of( "result" ) );
-		assertThat( output ).contains( "this.cfcPath = '/BoxSample.bx'" );
+		assertThat( output ).contains( "cfcPath = '/BoxSample.bx'" );
 	}
 
 	@DisplayName( "It resolves the endpoint of a CFC which requires constructor arguments" )
@@ -263,8 +262,8 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		);
 
 		String output = variables.getAsString( Key.of( "result" ) );
-		assertThat( output ).contains( "class ArgsProxy" );
-		assertThat( output ).contains( "this.cfcPath = '/services/ArgsService.cfc'" );
+		assertThat( output ).contains( "window.ArgsProxy" );
+		assertThat( output ).contains( "cfcPath = '/services/ArgsService.cfc'" );
 	}
 
 	@DisplayName( "It resolves the endpoint of a BoxLang class which requires constructor arguments" )
@@ -280,7 +279,7 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		);
 
 		String output = variables.getAsString( Key.of( "result" ) );
-		assertThat( output ).contains( "this.cfcPath = '/ArgsSample.bx'" );
+		assertThat( output ).contains( "cfcPath = '/ArgsSample.bx'" );
 	}
 
 	@DisplayName( "It throws an error when component cannot be located" )

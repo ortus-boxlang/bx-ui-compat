@@ -522,12 +522,12 @@ function createDialogWindow(name, title, url, cfg) {
 
 	// ---- body -----------------------------------------------------------
 	const body = document.createElement("div");
-	body.id = `${name}-body`;
+	body.id = `cf_window_${name}_body`;
 	body.className = "bx-window-body";
 	if (cfg.bodystyle) body.style.cssText = cfg.bodystyle;
 
 	// Transplant any content from the server-rendered seed element
-	const seed = document.getElementById(`${name}-body`);
+	const seed = document.getElementById(`cf_window_${name}_body`);
 	if (seed && !url) {
 		body.innerHTML = seed.innerHTML;
 	}
@@ -656,7 +656,7 @@ function createDialogWindow(name, title, url, cfg) {
 		isConfObj: false,
 		callfromtag: cfg.callfromtag || false,
 		url: url || null,
-		_cf_body: `${name}-body`,
+		_cf_body: `cf_window_${name}_body`,
 		_cf_visible: false,
 		_cf_dirtyview: true,
 		_cf_refreshOnShow: cfg._cf_refreshOnShow || false,
@@ -724,6 +724,29 @@ function createDialogWindow(name, title, url, cfg) {
 
 		center() {
 			centerDialog();
+		},
+
+		close() {
+			// Alias for hide() — Adobe Ext compatibility
+			dialog.close();
+		},
+
+		setTitle(title) {
+			const hdr = dialog.querySelector(".bx-window-header > span");
+			if (hdr) hdr.textContent = title;
+		},
+
+		resizeTo(w, h) {
+			dialog.style.width = `${w}px`;
+			dialog.style.height = `${h}px`;
+		},
+
+		getEl() {
+			return { id: `cf_window_${name}` };
+		},
+
+		get body() {
+			return { id: `cf_window_${name}_body` };
 		},
 
 		setPosition(x, y) {

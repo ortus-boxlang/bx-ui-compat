@@ -66,69 +66,187 @@ class extends="BaseUIComponent" {
 	}
 
 	/**
-	 * Generate JavaScript proxy class for a CFC
+	 * Generate JavaScript proxy class for a CFC with per-method functions,
+	 * chainable setters, and deferred init pattern.
 	 */
 	private function generateCFCProxy( required attributes ){
 		var cfcPath = attributes.cfc;
 		var resolvedUrl = resolveComponentEndpoint( cfcPath );
 		var jsClassName = len( attributes.jsclassname ) ? attributes.jsclassname : listLast( cfcPath, "." );
 
-		var script = "
-		// BoxLang AJAX Proxy for CFC: #cfcPath#
-		class #jsClassName# {
-			constructor() {
-				this.cfcPath = '#resolvedUrl#';
-			}
-
-			// Generic method caller using Fetch API
-			async callMethod(methodName, args = {}) {
-				const url = this.cfcPath;
-				const formData = new FormData();
-				formData.append('method', methodName);
-				formData.append('returnFormat', 'json');
-				formData.append('argumentCollection', JSON.stringify(args));
-
-				try {
-					const response = await fetch(url, {
-						method: 'POST',
-						body: formData,
-						headers: {
-							'X-Requested-With': 'XMLHttpRequest'
+		// Discover remote methods via BoxLang metadata (no instantiation needed)
+		var remoteMethods = [];
+		try {
+			var meta = getComponentMetadata( cfcPath );
+			if( !isNull( meta ) && structKeyExists( meta, "functions" ) ){
+				for( var fn in meta.functions ){
+					if( structKeyExists( fn, "access" ) && fn.access == "remote" ){
+						var methodName = fn.name;
+						var paramNames = [];
+						if( structKeyExists( fn, "parameters" ) ){
+							for( var p in fn.parameters ){
+								paramNames.append( p.name );
+							}
 						}
-					});
-
-					if (!response.ok) {
-						throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+						remoteMethods.append( {
+							name: methodName,
+							params: paramNames
+						} );
 					}
-
-					const contentType = response.headers.get('content-type');
-					if (contentType && contentType.includes('application/json')) {
-						return await response.json();
-					} else {
-						return await response.text();
-					}
-				} catch (error) {
-					console.error('AJAX Proxy Error:', error);
-					throw error;
 				}
 			}
+		} catch( any e ){
+			// Metadata introspection failed — fall back to generic callMethod/call
+		}
 
-			// Convenience method for synchronous-looking calls
-			call(methodName, args = {}, callback = null) {
-				this.callMethod(methodName, args)
-					.then(result => {
-						if (callback && typeof callback === 'function') {
-							callback(result);
-						}
+		// Build JSON method config for embedding in the generated script
+		var methodsJson = "[";
+		if( remoteMethods.len() > 0 ){
+			var methodParts = [];
+			for( var m in remoteMethods ){
+				methodParts.append( "{ name: """ & m.name & """, params: [" & m.params.map( function( p ){ return """" & p & """"; } ).toList( "," ) & "] }" );
+			}
+			methodsJson &= methodParts.toList( "," );
+		}
+		methodsJson &= "]";
+
+		// Build per-method function generation
+		var perMethodFunctions = "";
+		if( remoteMethods.len() > 0 ){
+			for( var m in remoteMethods ){
+				var argList = m.params.toList( ", " );
+				perMethodFunctions &= "
+			this.#m.name# = function(" & argList & ") {
+				var callback = null, errorCallback = null;
+				var args = Array.prototype.slice.call(arguments);
+				// Detect callback / errorCallback trailing args
+				if (typeof args[args.length-1] === 'function' && typeof args[args.length-2] === 'function') {
+					errorCallback = args.pop();
+					callback = args.pop();
+				} else if (typeof args[args.length-1] === 'function') {
+					callback = args.pop();
+				}
+				var httpMethod = (this.httpMethod || 'POST').toUpperCase();
+				var params = 'method=" & m.name & "&returnFormat=' + (this.returnFormat || 'json');
+				if (this.queryFormat) params += '&queryFormat=' + encodeURIComponent(this.queryFormat);
+				// Positional args: Adobe sends &argument1=val1&argument2=val2...
+				for (var i = 0; i < args.length; i++) {
+					params += '&argument' + (i+1) + '=' + encodeURIComponent(args[i] || '');";
+				// Use BoxLangAjax internals if available, otherwise fetch
+				perMethodFunctions &= "
+				}
+				var fetchUrl = this.cfcPath;
+				var fetchOpts = { headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+				if (httpMethod === 'POST') {
+					fetchOpts.method = 'POST';
+					fetchOpts.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+					fetchOpts.body = params;
+				} else {
+					fetchUrl += (fetchUrl.indexOf('?') === -1 ? '?' : '&') + params;
+				}
+				var self = this;
+				var doFetch = typeof BoxLangAjax !== 'undefined' && BoxLangAjax.utils && BoxLangAjax.utils.fetchContent
+					? BoxLangAjax.utils.fetchContent
+					: function(u, o){ return fetch(u, o).then(function(r){ if(!r.ok) throw Error(r.status); return r.json(); }); };
+				return doFetch(fetchUrl, fetchOpts)
+					.then(function(result) {
+						var cb = callback || self.callbackHandler;
+						if (cb) cb(result);
+						return result;
 					})
-					.catch(error => {
-						console.error('CFC Method Call Failed:', error);
+					.catch(function(err) {
+						var eh = errorCallback || self.errorHandler;
+						if (eh) { eh(-1, err.message); }
+						else { console.error('Proxy error:', err); }
+						throw err;
 					});
+			};";
 			}
 		}
 
-		// Create instance and make it globally available
-		window.#jsClassName# = new #jsClassName#();
+		// Build setter methods
+		var setterMethods = "
+			this.setCallbackHandler = function(fn) { this.callbackHandler = fn; return this; };
+			this.setErrorHandler = function(fn) { this.errorHandler = fn; return this; };
+			this.setHTTPMethod = function(method) { this.httpMethod = method; return this; };
+			this.setQueryFormat = function(format) { this.queryFormat = format; return this; };
+			this.setReturnFormat = function(format) { this.returnFormat = format || 'json'; return this; };
+			this.setSyncMode = function(bool) { console.warn('[AjaxProxy] setSyncMode is deprecated — sync XHR is not supported. Using async.'); return this; };";
+
+		// Build the generated script with deferred init pattern
+		var script = "
+		// BoxLang AJAX Proxy for CFC: #cfcPath#
+		// Deferred init: stub is emitted immediately so page scripts can reference the proxy,
+		// but the full instance is populated on DOMContentLoaded.
+		(function(){
+			// Immediate stub — ensures window.#jsClassName# exists before any inline script references it
+			window.#jsClassName# = window.#jsClassName# || {};
+
+			function _bxInitProxy() {
+				// If already fully initialised (e.g. multiple <bx:ajaxproxy> for same cfc), skip
+				if (window.#jsClassName#.cfcPath) return;
+
+				function BXCFCProxy() {
+					this.cfcPath = '#resolvedUrl#';" & setterMethods & "
+				}" & perMethodFunctions & "
+
+				// Also keep generic callMethod/call for fallback
+				BXCFCProxy.prototype.callMethod = function(methodName, args) {
+					var httpMethod = (this.httpMethod || 'POST').toUpperCase();
+					var params = 'method=' + encodeURIComponent(methodName) + '&returnFormat=' + (this.returnFormat || 'json');
+					if (this.queryFormat) params += '&queryFormat=' + encodeURIComponent(this.queryFormat);
+					if (args) {
+						if (Array.isArray(args)) {
+							for (var i = 0; i < args.length; i++) {
+								params += '&argument' + (i+1) + '=' + encodeURIComponent(args[i] || '');
+							}
+						} else if (typeof args === 'object') {
+							params += '&argumentCollection=' + encodeURIComponent(typeof BXUICompat !== 'undefined' && BXUICompat.JSON ? BXUICompat.JSON.encode(args) : JSON.stringify(args));
+						}
+					}
+					var fetchUrl = this.cfcPath;
+					var fetchOpts = { headers: { 'X-Requested-With': 'XMLHttpRequest' } };
+					if (httpMethod === 'POST') {
+						fetchOpts.method = 'POST';
+						fetchOpts.headers['Content-Type'] = 'application/x-www-form-urlencoded';
+						fetchOpts.body = params;
+					} else {
+						fetchUrl += (fetchUrl.indexOf('?') === -1 ? '?' : '&') + params;
+					}
+					var doFetch = typeof BoxLangAjax !== 'undefined' && BoxLangAjax.utils && BoxLangAjax.utils.fetchContent
+						? BoxLangAjax.utils.fetchContent
+						: function(u, o){ return fetch(u, o).then(function(r){ if(!r.ok) throw Error(r.status); return r.json(); }); };
+					return doFetch(fetchUrl, fetchOpts);
+				};
+
+				BXCFCProxy.prototype.call = function(methodName, args, callback, errorCallback) {
+					this.callMethod(methodName, args)
+						.then(function(r){ if (callback) callback(r); return r; })
+						.catch(function(e){ if (errorCallback) errorCallback(-1, e.message); else console.error('Proxy call error:', e); });
+				};
+
+				// Replace stub with full instance, preserving any properties set on the stub
+				var instance = new BXCFCProxy();
+				for (var k in window.#jsClassName#) {
+					if (window.#jsClassName#.hasOwnProperty(k) && instance[k] === undefined) {
+						instance[k] = window.#jsClassName#[k];
+					}
+				}
+				window.#jsClassName# = instance;
+
+				// Register in BoxLang namespace
+				if (typeof BoxLangAjax !== 'undefined') {
+					BoxLangAjax.proxies = BoxLangAjax.proxies || {};
+					BoxLangAjax.proxies['#jsClassName#'] = instance;
+				}
+			}
+
+			if (document.readyState === 'loading') {
+				document.addEventListener('DOMContentLoaded', _bxInitProxy);
+			} else {
+				_bxInitProxy();
+			}
+		})();
 		";
 
 		return script;

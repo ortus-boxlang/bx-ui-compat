@@ -37,6 +37,8 @@
 					this.cfcPath = cfcPath;
 					this.timeout = 30000;
 					this.retryAttempts = 3;
+					this.httpMethod = "POST";
+					this.returnFormat = "json";
 				}
 
 				// Generic method caller using Fetch API
@@ -65,7 +67,15 @@
 						timeout: options.timeout || this.timeout,
 					};
 
-					return BoxLangAjax.utils.fetchContent(url, fetchOptions);
+					return BoxLangAjax.utils.fetchContent(url, fetchOptions)
+						.then((result) => {
+							if (this.callbackHandler) this.callbackHandler(result);
+							return result;
+						})
+						.catch((error) => {
+							if (this.errorHandler) this.errorHandler(-1, error.message);
+							throw error;
+						});
 				}
 
 				// Convenience method for synchronous-looking calls
@@ -96,10 +106,37 @@
 						});
 				}
 
+				// Chainable setters (Adobe-compatible)
+				setCallbackHandler(fn) {
+					this.callbackHandler = fn;
+					return this;
+				}
+				setErrorHandler(fn) {
+					this.errorHandler = fn;
+					return this;
+				}
+				setHTTPMethod(method) {
+					this.httpMethod = method;
+					return this;
+				}
+				setQueryFormat(format) {
+					this.queryFormat = format;
+					return this;
+				}
+				setReturnFormat(format) {
+					this.returnFormat = format || "json";
+					return this;
+				}
+				setSyncMode(bool) {
+					console.warn(
+						"[AjaxProxy] setSyncMode is deprecated — sync XHR is not supported. Using async.",
+					);
+					return this;
+				}
+
 				// Set timeout for all calls
 				setTimeout(timeout) {
-					this.timeout = timeout;
-					return this;
+					this.timeout = timeout; return this;
 				}
 
 				// Set retry attempts
@@ -152,6 +189,37 @@
 	};
 
 	// -----------------------------------------------------------------------
+	// Column-format to row-format conversion
+	// Adobe column format:  { COLUMNS: ["col1","col2"], DATA: [[1,"Alice"],[2,"Bob"]] }
+	// Row format:           [{ col1: 1, col2: "Alice" }, { col1: 2, col2: "Bob" }]
+	// -----------------------------------------------------------------------
+
+	/**
+	 * Convert a column-format query response to row-format array of objects.
+	 * Returns the original data unchanged if it's not in column format.
+	 */
+	function convertColumnToRow(data) {
+		if (!data || typeof data !== "object" || Array.isArray(data)) {
+			return data;
+		}
+		// Detect column format: top-level COLUMNS + DATA keys
+		if (!data.COLUMNS || !data.DATA || !Array.isArray(data.COLUMNS) || !Array.isArray(data.DATA)) {
+			return data;
+		}
+		var columns = data.COLUMNS;
+		var rows = data.DATA;
+		var result = [];
+		for (var i = 0; i < rows.length; i++) {
+			var row = {};
+			for (var j = 0; j < columns.length; j++) {
+				row[columns[j]] = rows[i][j] !== undefined ? rows[i][j] : null;
+			}
+			result.push(row);
+		}
+		return result;
+	}
+
+	// -----------------------------------------------------------------------
 	// Expose BXUICompat.AjaxProxy public facade
 	// -----------------------------------------------------------------------
 	window.BXUICompat = window.BXUICompat || {};
@@ -176,8 +244,13 @@
 		invoke: function (proxyObj, methodName, token, args, context) {
 			var targetUrl = proxyObj.cfcPath;
 			var httpMethod = (proxyObj.httpMethod || "POST").toUpperCase();
+			var returnFormat = proxyObj.returnFormat || "json";
+			var queryFormat = proxyObj.queryFormat || "";
 
-			var params = "method=" + encodeURIComponent(methodName) + "&returnFormat=json";
+			var params = "method=" + encodeURIComponent(methodName) + "&returnFormat=" + encodeURIComponent(returnFormat);
+			if (queryFormat) {
+				params += "&queryFormat=" + encodeURIComponent(queryFormat);
+			}
 			if (token) {
 				params += "&_cf_ajaxproxytoken=" + encodeURIComponent(token);
 			}
@@ -214,6 +287,10 @@
 						} catch (e) {
 							// Leave as string if not valid JSON
 						}
+					}
+					// Convert column-format response to row format when queryFormat=column
+					if (queryFormat && queryFormat.toLowerCase() === "column" && typeof data === "object" && !Array.isArray(data)) {
+						data = convertColumnToRow(data);
 					}
 					if (proxyObj.callbackHandler)
 						proxyObj.callbackHandler(data, context);

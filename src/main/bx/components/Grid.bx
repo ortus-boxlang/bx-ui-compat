@@ -1056,6 +1056,15 @@ class extends="BaseUIComponent" {
 		var parenPos = expression.indexOf( "(" );
 		var functionPath = parenPos > 0 ? expression.substring( 0, parenPos ) : expression;
 
+		// Extract args string (everything between first ( and last ))
+		var argsStr = "";
+		if( parenPos > 0 ){
+			var parenEnd = expression.lastIndexOf( ")" );
+			if( parenEnd > parenPos ){
+				argsStr = expression.substring( parenPos + 1, parenEnd );
+			}
+		}
+
 		// Split the dotted path on the last '.' to get method name
 		var lastDotPos = functionPath.lastIndexOf( "." );
 		var methodName = "";
@@ -1083,17 +1092,87 @@ class extends="BaseUIComponent" {
 			resolvedUrl &= "?method=" & methodName & "&returnFormat=json";
 		}
 
+		// Classify arguments into literals and bind tokens.
+		// Literals are appended as static URL params using the CFC method's
+		// parameter names (from metadata); bind tokens go to data-bind-params.
+		var staticParams = [];
+		var paramNames = [];
+		if( len( methodName ) > 0 && len( argsStr ) > 0 ){
+			// Try to get method parameter names from metadata for positional mapping
+			try {
+				var meta = getComponentMetadata( dirPath );
+				if( !isNull( meta ) && structKeyExists( meta, "functions" ) ){
+					for( var fn in meta.functions ){
+						if( fn.name == methodName && structKeyExists( fn, "parameters" ) ){
+							for( var p in fn.parameters ){
+								paramNames.append( p.name );
+							}
+							break;
+						}
+					}
+				}
+			} catch( any e ){
+				// Metadata unavailable — fall back to positional naming
+			}
+
+			// Parse individual args from the comma-separated list (respect nested braces)
+			var args = [];
+			var current = "";
+			var depth = 0;
+			for( var i = 1; i <= len( argsStr ); i++ ){
+				var ch = argsStr[ i ];
+				if( ch == "{" ) depth++;
+				else if( ch == "}" ) depth--;
+				if( ch == "," && depth == 0 ){
+					args.append( trim( current ) );
+					current = "";
+				} else {
+					current &= ch;
+				}
+			}
+			if( len( trim( current ) ) > 0 ){
+				args.append( trim( current ) );
+			}
+
+			// Append literal args as static URL params
+			for( var j = 1; j <= args.len(); j++ ){
+				var arg = args[ j ];
+				// Literal: not wrapped in {}
+				if( !arg.startsWith( "{" ) ){
+					var literalVal = arg;
+					// Strip surrounding quotes if present
+					if( ( literalVal.startsWith( "'" ) && literalVal.endsWith( "'" ) ) ||
+						( literalVal.startsWith( """" ) && literalVal.endsWith( """" ) ) ){
+						literalVal = mid( literalVal, 2, len( literalVal ) - 2 );
+					}
+					var paramName = "";
+					if( j <= paramNames.len() ){
+						paramName = paramNames[ j ];
+					}
+					if( len( paramName ) == 0 ){
+						paramName = "argument" & j;
+					}
+					staticParams.append( paramName & "=" & literalVal );
+				}
+			}
+			if( staticParams.len() > 0 ){
+				resolvedUrl &= ( resolvedUrl.indexOf( "?" ) > 0 ? "&" : "?" ) & staticParams.toList( "&" );
+			}
+		}
+
 		return resolvedUrl;
 	}
 
 	/**
 	 * Extract the bind parameter tokens from a bind expression.
+	 * Only returns tokens wrapped in {} — literal arguments are excluded
+	 * (they are resolved server-side in parseCfcBindExpression).
 	 *
-	 * Example: cfc:component.PartnerCRUD.getPartnerRecords({cfgridpage},{cfgridpagesize})
-	 * Returns: {cfgridpage},{cfgridpagesize}
+	 * Example: cfc:component.method('literal',{cfgridpage},{form:field})
+	 * Returns: {cfgridpage},{form:field}
 	 *
 	 * @param bindExpression The raw bind expression string
-	 * @return The comma-separated token list, or empty string if no params
+	 * @return The comma-separated token list (bind tokens only), or empty string
 	 */
 	private function extractBindParams( required string bindExpression ){
 		// Find the first '(' and the last ')'
@@ -1101,7 +1180,31 @@ class extends="BaseUIComponent" {
 		var parenEnd = bindExpression.lastIndexOf( ")" );
 
 		if( parenStart > 0 && parenEnd > parenStart ){
-			return bindExpression.substring( parenStart + 1, parenEnd );
+			var argsStr = bindExpression.substring( parenStart + 1, parenEnd );
+			// Parse individual args and keep only those wrapped in {}
+			var tokens = [];
+			var current = "";
+			var depth = 0;
+			for( var i = 1; i <= len( argsStr ); i++ ){
+				var ch = argsStr[ i ];
+				if( ch == "{" ){
+					depth++;
+					if( depth == 1 ) current = "{";
+					else current &= ch;
+				} else if( ch == "}" ){
+					depth--;
+					if( depth == 0 ){
+						current &= "}";
+						tokens.append( current );
+						current = "";
+					} else {
+						current &= ch;
+					}
+				} else if( depth > 0 ){
+					current &= ch;
+				}
+			}
+			return tokens.toList( "," );
 		}
 
 		return "";

@@ -91,7 +91,41 @@ class{
 		if( hasSource ){
 			// Create placeholder for AJAX content with loading indicator and comment
 			areaContent = "<!-- Content loaded from: #attributes.source# -->";
-			areaContent &= "<div class=""bx-source-loading"" data-source=""#encodeForHTMLAttribute( attributes.source )#"">Loading content...</div>";
+
+			// Parse bind tokens from source URL: {field} or {form:field}
+			var sourceUrl = attributes.source;
+			var bindTokens = "";
+			var baseUrl = sourceUrl;
+
+			// Extract bind tokens from the source URL
+			if( sourceUrl.find( "{" ) > 0 ){
+				var tokens = [];
+				var remaining = sourceUrl;
+				while( remaining.find( "{" ) > 0 ){
+					var start = remaining.find( "{" );
+					var endPos = remaining.find( "}", start + 1 );
+					if( endPos > 0 ){
+						var token = mid( remaining, start, endPos - start + 1 );
+						tokens.append( token );
+						// Remove token from base URL (replace with empty string)
+						remaining = replace( remaining, token, "" );
+					} else {
+						break;
+					}
+				}
+				bindTokens = tokens.toList( "," );
+				// Clean up any double-? or trailing separators in base URL
+				baseUrl = remaining;
+				baseUrl = reReplace( baseUrl, "\?&", "?" );
+				baseUrl = reReplace( baseUrl, "&$", "" );
+				baseUrl = reReplace( baseUrl, "\?$", "" );
+			}
+
+			areaContent &= "<div class=""bx-source-loading"" data-source=""#encodeForHTMLAttribute( baseUrl )#""";
+			if( len( bindTokens ) ){
+				areaContent &= " data-bind-params=""#encodeForHTMLAttribute( bindTokens )#""";
+			}
+			areaContent &= ">Loading content...</div>";
 		} else {
 			// Process body content normally
 			var buffer = newBuffer();

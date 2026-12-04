@@ -24,8 +24,11 @@ class {
             );
         }
 
-        // Validate that function name is a valid JavaScript identifier
-        if( !functionName.reFindNoCase( "^[a-zA-Z_$][a-zA-Z0-9_$]*$" ) ){
+        // Validate that function name is a valid JavaScript identifier or dotted path
+        // Allow: simple names (myFunc), dotted names (MyApp.init, App.Module.Start),
+        // and inline function expressions (anything containing '{' or starting with 'function')
+        var isInlineFunction = ( functionName.find( "{" ) > 0 || functionName.startsWith( "function" ) || functionName.startsWith( "(" ) );
+        if( !isInlineFunction && !functionName.reFindNoCase( "^[a-zA-Z_$][a-zA-Z0-9_$.]*$" ) ){
             throw(
                 type = "boxlang.compat.ui.InvalidArgumentException",
                 message = "The functionName parameter must be a valid JavaScript function name"
@@ -33,7 +36,44 @@ class {
         }
 
         // Generate the onload script and add it to the page
-        var script = "<script type=""text/javascript"">" &
+        var script;
+        if( isInlineFunction ){
+            // Inline function body — wrap directly in the onload handler
+            script = "<script type=""text/javascript"">" &
+                    "(function() {" &
+                    "var fn = " & functionName & ";" &
+                    "if (typeof fn === 'function') {" &
+                    "if (document.readyState === 'loading') {" &
+                    "document.addEventListener('DOMContentLoaded', fn);" &
+                    "} else {" &
+                    "fn();" &
+                    "}" &
+                    "}" &
+                    "})();" &
+                    "</script>";
+        } else if( functionName.find( "." ) > 0 ){
+            // Dotted name — traverse the object path
+            script = "<script type=""text/javascript"">" &
+                    "(function() {" &
+                    "var parts = '" & functionName & "'.split('.');" &
+                    "var fn = window;" &
+                    "for (var i = 0; i < parts.length; i++) {" &
+                    "if (fn) { fn = fn[parts[i]]; } else { break; }" &
+                    "}" &
+                    "if (typeof fn === 'function') {" &
+                    "if (document.readyState === 'loading') {" &
+                    "document.addEventListener('DOMContentLoaded', fn);" &
+                    "} else {" &
+                    "fn();" &
+                    "}" &
+                    "} else {" &
+                    "console.error('Function " & functionName & " is not defined');" &
+                    "}" &
+                    "})();" &
+                    "</script>";
+        } else {
+            // Simple function name — original behavior
+            script = "<script type=""text/javascript"">" &
                     "(function() {" &
                     "if (document.readyState === 'loading') {" &
                     "document.addEventListener('DOMContentLoaded', function() {" &
@@ -52,6 +92,7 @@ class {
                     "}" &
                     "})();" &
                     "</script>";
+        }
 
         // Get the current context and write the script to the buffer
         var context = getBoxContext();

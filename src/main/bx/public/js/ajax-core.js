@@ -102,6 +102,32 @@ BoxLangAjax.utils.pruneCache = function () {
 	}
 };
 
+/**
+ * Convert a column-format CF query response to row-format array of objects.
+ * Adobe column format:  { COLUMNS: ["col1","col2"], DATA: [[1,"Alice"],[2,"Bob"]] }
+ * Row format:           [{ col1: 1, col2: "Alice" }, { col1: 2, col2: "Bob" }]
+ * Returns the original data unchanged if it's not in column format.
+ */
+BoxLangAjax.utils.convertColumnToRow = function (data) {
+	if (!data || typeof data !== "object" || Array.isArray(data)) {
+		return data;
+	}
+	if (!data.COLUMNS || !data.DATA || !Array.isArray(data.COLUMNS) || !Array.isArray(data.DATA)) {
+		return data;
+	}
+	var columns = data.COLUMNS;
+	var rows = data.DATA;
+	var result = [];
+	for (var i = 0; i < rows.length; i++) {
+		var row = {};
+		for (var j = 0; j < columns.length; j++) {
+			row[columns[j]] = rows[i][j] !== undefined ? rows[i][j] : null;
+		}
+		result.push(row);
+	}
+	return result;
+};
+
 // ---------------------------------------------------------------------------
 // 3. Fetch API wrapper with retry + timeout (internal)
 // ---------------------------------------------------------------------------
