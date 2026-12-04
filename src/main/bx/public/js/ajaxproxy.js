@@ -21,9 +21,10 @@
 			if (!jsClassName) {
 				// Derive class name from dotted path (com.example.OrderService) or file path (/path/OrderService.cfc)
 				const base = cfcPath.split("/").pop();
-				jsClassName = base.includes(".") && !/\.(cfc|bx)$/i.test(base)
-					? base.split(".").pop()
-					: base.replace(/\.(cfc|bx)$/i, "");
+				jsClassName =
+					base.includes(".") && !/\.(cfc|bx)$/i.test(base)
+						? base.split(".").pop()
+						: base.replace(/\.(cfc|bx)$/i, "");
 			}
 
 			// Don't create if already exists
@@ -67,13 +68,16 @@
 						timeout: options.timeout || this.timeout,
 					};
 
-					return BoxLangAjax.utils.fetchContent(url, fetchOptions)
+					return BoxLangAjax.utils
+						.fetchContent(url, fetchOptions)
 						.then((result) => {
-							if (this.callbackHandler) this.callbackHandler(result);
+							if (this.callbackHandler)
+								this.callbackHandler(result);
 							return result;
 						})
 						.catch((error) => {
-							if (this.errorHandler) this.errorHandler(-1, error.message);
+							if (this.errorHandler)
+								this.errorHandler(-1, error.message);
 							throw error;
 						});
 				}
@@ -136,7 +140,8 @@
 
 				// Set timeout for all calls
 				setTimeout(timeout) {
-					this.timeout = timeout; return this;
+					this.timeout = timeout;
+					return this;
 				}
 
 				// Set retry attempts
@@ -203,7 +208,12 @@
 			return data;
 		}
 		// Detect column format: top-level COLUMNS + DATA keys
-		if (!data.COLUMNS || !data.DATA || !Array.isArray(data.COLUMNS) || !Array.isArray(data.DATA)) {
+		if (
+			!data.COLUMNS ||
+			!data.DATA ||
+			!Array.isArray(data.COLUMNS) ||
+			!Array.isArray(data.DATA)
+		) {
 			return data;
 		}
 		var columns = data.COLUMNS;
@@ -247,7 +257,11 @@
 			var returnFormat = proxyObj.returnFormat || "json";
 			var queryFormat = proxyObj.queryFormat || "";
 
-			var params = "method=" + encodeURIComponent(methodName) + "&returnFormat=" + encodeURIComponent(returnFormat);
+			var params =
+				"method=" +
+				encodeURIComponent(methodName) +
+				"&returnFormat=" +
+				encodeURIComponent(returnFormat);
 			if (queryFormat) {
 				params += "&queryFormat=" + encodeURIComponent(queryFormat);
 			}
@@ -289,7 +303,12 @@
 						}
 					}
 					// Convert column-format response to row format when queryFormat=column
-					if (queryFormat && queryFormat.toLowerCase() === "column" && typeof data === "object" && !Array.isArray(data)) {
+					if (
+						queryFormat &&
+						queryFormat.toLowerCase() === "column" &&
+						typeof data === "object" &&
+						!Array.isArray(data)
+					) {
 						data = convertColumnToRow(data);
 					}
 					if (proxyObj.callbackHandler)

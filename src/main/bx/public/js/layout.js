@@ -59,7 +59,12 @@
 
 			// Resolve bind tokens from data-bind-params, if present
 			const bindParamsStr = targetArea.dataset.bindParams;
-			if (bindParamsStr && window.BXUICompat && window.BXUICompat.Bind && window.BXUICompat.Bind.getBindElementValue) {
+			if (
+				bindParamsStr &&
+				window.BXUICompat &&
+				window.BXUICompat.Bind &&
+				window.BXUICompat.Bind.getBindElementValue
+			) {
 				const tokens = bindParamsStr.split(",");
 				const resolved = [];
 				for (let token of tokens) {
@@ -74,13 +79,23 @@
 						const formName = token.substring(0, colonPos);
 						const fieldName = token.substring(colonPos + 1);
 						paramName = fieldName;
-						value = window.BXUICompat.Bind.getBindElementValue(fieldName, formName);
+						value = window.BXUICompat.Bind.getBindElementValue(
+							fieldName,
+							formName,
+						);
 					} else {
 						paramName = token;
-						value = window.BXUICompat.Bind.getBindElementValue(token, null);
+						value = window.BXUICompat.Bind.getBindElementValue(
+							token,
+							null,
+						);
 					}
 					if (value !== null && value !== undefined && value !== "") {
-						resolved.push(encodeURIComponent(paramName) + "=" + encodeURIComponent(value));
+						resolved.push(
+							encodeURIComponent(paramName) +
+								"=" +
+								encodeURIComponent(value),
+						);
 					}
 				}
 				if (resolved.length > 0) {
@@ -453,7 +468,11 @@
 			return true;
 		},
 		disableTab: function (layoutId, tabIndex) {
-			return window.BXUICompat.Layout.enableTab(layoutId, tabIndex, false);
+			return window.BXUICompat.Layout.enableTab(
+				layoutId,
+				tabIndex,
+				false,
+			);
 		},
 		getTabLayout: function (layoutId) {
 			return document.getElementById(layoutId);
@@ -469,11 +488,14 @@
 		selectAccordion: function (layoutId, panelIndex) {
 			// Expand panel at index, collapse peers if single-expand
 			var layout = document.getElementById(layoutId);
-			if (!layout || !layout.classList.contains("bx-layout-accordion")) return false;
+			if (!layout || !layout.classList.contains("bx-layout-accordion"))
+				return false;
 			// Collapse all peers
 			var panels = layout.querySelectorAll(".bx-accordion-panel");
 			if (panelIndex >= panels.length) return false;
-			panels.forEach(function (p) { p.classList.add("collapsed"); });
+			panels.forEach(function (p) {
+				p.classList.add("collapsed");
+			});
 			panels[panelIndex].classList.remove("collapsed");
 			return true;
 		},
@@ -486,7 +508,10 @@
 			return true;
 		},
 		showAccordion: function (layoutId, panelIndex) {
-			return window.BXUICompat.Layout.expandAccordion(layoutId, panelIndex);
+			return window.BXUICompat.Layout.expandAccordion(
+				layoutId,
+				panelIndex,
+			);
 		},
 		getAccordionLayout: function (layoutId) {
 			return document.getElementById(layoutId);

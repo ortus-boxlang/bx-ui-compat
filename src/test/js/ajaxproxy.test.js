@@ -323,9 +323,7 @@ describe("ajaxproxy.js", () => {
 		});
 
 		it("invoke applies errorHandler from proxyObj", async () => {
-			vi.spyOn(globalThis, "fetch").mockRejectedValue(
-				new Error("fail"),
-			);
+			vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("fail"));
 			window.BoxLangAjax.config.retryAttempts = 1;
 
 			const eh = vi.fn();

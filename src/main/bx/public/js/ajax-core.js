@@ -112,7 +112,12 @@ BoxLangAjax.utils.convertColumnToRow = function (data) {
 	if (!data || typeof data !== "object" || Array.isArray(data)) {
 		return data;
 	}
-	if (!data.COLUMNS || !data.DATA || !Array.isArray(data.COLUMNS) || !Array.isArray(data.DATA)) {
+	if (
+		!data.COLUMNS ||
+		!data.DATA ||
+		!Array.isArray(data.COLUMNS) ||
+		!Array.isArray(data.DATA)
+	) {
 		return data;
 	}
 	var columns = data.COLUMNS;
@@ -212,7 +217,7 @@ BoxLangAjax.utils.fetchContent = async function (url, options = {}) {
 					setTimeout(
 						resolve,
 						BoxLangAjax.config.retryDelay *
-						Math.pow(2, attempt - 1),
+							Math.pow(2, attempt - 1),
 					),
 				);
 			}
@@ -297,17 +302,17 @@ BoxLangAjax.utils.loadIntoContainer = function (
 			const errorTemplate =
 				options.errorTemplate ||
 				'<div class="bx-source-error">' +
-				'<div class="bx-error-title">Error loading content</div>' +
-				'<div class="bx-error-message">' +
-				esc(error.message) +
-				"</div>" +
-				'<div class="bx-error-retry">' +
-				'<button type="button" class="bx-retry-button" data-retry-container="' +
-				esc(containerId) +
-				'" data-retry-url="' +
-				esc(url) +
-				'">' +
-				"Retry</button></div></div>";
+					'<div class="bx-error-title">Error loading content</div>' +
+					'<div class="bx-error-message">' +
+					esc(error.message) +
+					"</div>" +
+					'<div class="bx-error-retry">' +
+					'<button type="button" class="bx-retry-button" data-retry-container="' +
+					esc(containerId) +
+					'" data-retry-url="' +
+					esc(url) +
+					'">' +
+					"Retry</button></div></div>";
 
 			container.innerHTML = errorTemplate;
 			container.classList.remove("bx-loading");
@@ -1127,7 +1132,7 @@ $C.Bind = (function () {
 				$C.handleError(
 					null,
 					"Bind.assignValue: missing valueCol/displayCol for select: " +
-					targetId,
+						targetId,
 					"bind",
 				);
 				return;
@@ -1158,7 +1163,7 @@ $C.Bind = (function () {
 				$C.handleError(
 					null,
 					"Bind.assignValue: invalid valueCol/displayCol for select: " +
-					targetId,
+						targetId,
 					"bind",
 				);
 				return;
@@ -1451,9 +1456,11 @@ $C.Bind = (function () {
 		if (val === null || val === undefined) {
 			return false;
 		}
-		return ["true", "yes", "1", "on"].indexOf(
-			String(val).toLowerCase().trim(),
-		) !== -1;
+		return (
+			["true", "yes", "1", "on"].indexOf(
+				String(val).toLowerCase().trim(),
+			) !== -1
+		);
 	}
 
 	/**
@@ -1587,7 +1594,13 @@ $C.Bind = (function () {
 			body = prefix[2];
 		}
 
-		var parsed = { type: type, raw: raw, body: body, parts: [], argParts: null };
+		var parsed = {
+			type: type,
+			raw: raw,
+			body: body,
+			parts: [],
+			argParts: null,
+		};
 
 		if (type === "cfc" || type === "javascript") {
 			var open = body.indexOf("(");
@@ -1601,7 +1614,8 @@ $C.Bind = (function () {
 			if (type === "cfc") {
 				var dot = callTarget.lastIndexOf(".");
 				parsed.cfc = dot === -1 ? callTarget : callTarget.slice(0, dot);
-				parsed.cfcFunction = dot === -1 ? "" : callTarget.slice(dot + 1);
+				parsed.cfcFunction =
+					dot === -1 ? "" : callTarget.slice(dot + 1);
 			} else {
 				parsed.fnName = callTarget;
 			}
@@ -1626,7 +1640,7 @@ $C.Bind = (function () {
 		$C.handleError(
 			params.errorHandler,
 			"Bind: CFC bind handler unavailable - load ajaxproxy.js " +
-			'(bx:ajaximport tags="form")',
+				'(bx:ajaximport tags="form")',
 			"bind",
 		);
 	}
@@ -1676,7 +1690,9 @@ $C.Bind = (function () {
 		var params = {
 			bindTo: targetId,
 			bindToAttr:
-				el.getAttribute("bindattribute") || options.bindToAttr || "value",
+				el.getAttribute("bindattribute") ||
+				options.bindToAttr ||
+				"value",
 			errorHandler: window[el.getAttribute("onbinderror")] || null,
 			callback: window[el.getAttribute("onbindsuccess")] || null,
 		};
@@ -1718,14 +1734,18 @@ $C.Bind = (function () {
 			handler = cfcBindHandlerProxy;
 		} else if (parsed.type === "url") {
 			params.bindExpr = parsed.parts.map(function (part) {
-				return part.token ? _bindTokenRef(part.token, formId) : part.literal;
+				return part.token
+					? _bindTokenRef(part.token, formId)
+					: part.literal;
 			});
 			handler = urlBindHandler;
 		} else if (parsed.type === "javascript") {
 			var jsArgs = _argumentParts(parsed.argParts || []);
 
 			params.bindExpr = jsArgs.map(function (part) {
-				return part.token ? _bindTokenRef(part.token, formId) : part.literal;
+				return part.token
+					? _bindTokenRef(part.token, formId)
+					: part.literal;
 			});
 			params.callFunction =
 				typeof window[parsed.fnName] === "function"
@@ -1750,7 +1770,9 @@ $C.Bind = (function () {
 			handler = jsBindHandler;
 		} else {
 			params.bindExpr = parsed.parts.map(function (part) {
-				return part.token ? _bindTokenRef(part.token, formId) : part.literal;
+				return part.token
+					? _bindTokenRef(part.token, formId)
+					: part.literal;
 			});
 			handler = localBindHandler;
 		}
@@ -1780,10 +1802,19 @@ $C.Bind = (function () {
 				return;
 			}
 			seen[key] = true;
-			bindings.push([sourceEl.id || sourceEl.name, token.form || null, event]);
+			bindings.push([
+				sourceEl.id || sourceEl.name,
+				token.form || null,
+				event,
+			]);
 		});
 
-		register(bindings, params, handler, _isTruthy(el.getAttribute("bindonload")));
+		register(
+			bindings,
+			params,
+			handler,
+			_isTruthy(el.getAttribute("bindonload")),
+		);
 
 		return true;
 	}
@@ -1904,7 +1935,7 @@ $C.ProgressBar = {
 // 3i. Root-level public helpers
 // ---------------------------------------------------------------------------
 
-$C.empty = function () { };
+$C.empty = function () {};
 
 $C.trim = function (str) {
 	return str == null ? "" : String(str).trim();
@@ -1938,8 +1969,8 @@ $C.handleError = function (
 ) {
 	var msg = args
 		? args.reduce(function (m, a, i) {
-			return m.replace("{" + i + "}", a);
-		}, message)
+				return m.replace("{" + i + "}", a);
+			}, message)
 		: message;
 
 	$L.error(msg, _category);
@@ -2145,8 +2176,8 @@ function initBoxLangAjax() {
 				} catch (err) {
 					console.error(
 						"[BXUICompat.Bind] Error executing dependent " +
-						dep.dependentId +
-						":",
+							dep.dependentId +
+							":",
 						err,
 					);
 				}

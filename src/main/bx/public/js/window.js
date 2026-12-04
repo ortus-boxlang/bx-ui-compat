@@ -142,9 +142,7 @@ function resolveBindToken(token) {
 	// Try the canonical form (formId is the name attribute of the form)
 	const form = document.forms[formId];
 	if (!form) {
-		console.warn(
-			`[BXUICompat.Window] Bind: form not found: ${formId}`,
-		);
+		console.warn(`[BXUICompat.Window] Bind: form not found: ${formId}`);
 		return "";
 	}
 
@@ -200,11 +198,14 @@ function resolveBindToken(token) {
  * @returns {string}
  */
 function resolveBindExpressions(url) {
-	return url.replace(BIND_TOKEN_RE, (match, formId, fieldName, attr, event) => {
-		const token = { formId, fieldName, attr: attr || null };
-		const val = resolveBindToken(token);
-		return encodeURIComponent(val);
-	});
+	return url.replace(
+		BIND_TOKEN_RE,
+		(match, formId, fieldName, attr, event) => {
+			const token = { formId, fieldName, attr: attr || null };
+			const val = resolveBindToken(token);
+			return encodeURIComponent(val);
+		},
+	);
 }
 
 /**
@@ -805,9 +806,17 @@ function createDialogWindow(name, title, url, cfg) {
 					//    own properties, which includes global function declarations
 					//    and var assignments but excludes native browser APIs.
 					const BROWSER_GLOBALS = new Set([
-						"window", "self", "top", "parent", "frames",
-						"location", "history", "document", "navigator",
-						"ColdFusion", "BXUICompat",
+						"window",
+						"self",
+						"top",
+						"parent",
+						"frames",
+						"location",
+						"history",
+						"document",
+						"navigator",
+						"ColdFusion",
+						"BXUICompat",
 					]);
 					for (const key of Object.keys(window)) {
 						if (BROWSER_GLOBALS.has(key)) continue;
@@ -815,7 +824,8 @@ function createDialogWindow(name, title, url, cfg) {
 							const val = window[key];
 							if (typeof val === "function") {
 								// Only copy non-native (user-defined) functions
-								const src = Function.prototype.toString.call(val);
+								const src =
+									Function.prototype.toString.call(val);
 								if (!src.includes("[native code]")) {
 									iframeWin[key] = val;
 								}
