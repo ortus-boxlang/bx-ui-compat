@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Additional compat support for nested ACF functions in `window.Coldfusion` object
+
 ## [1.0.9] - 2026-10-13
 
 ## [1.0.8] - 2026-10-13
