@@ -151,17 +151,18 @@
 				}
 			}
 
-			// Create instance and make it globally available
-			const proxyInstance = new CFCProxy();
-			window[jsClassName] = proxyInstance;
+			// Expose the constructor (class) globally so callers can do `new jsClassName()`.
+			// Adobe semantics: <cfajaxproxy jsclassname="objX"> defines an instantiable
+			// class `objX`, not a pre-created instance.
+			window[jsClassName] = CFCProxy;
 
 			// Store reference in BoxLang namespace
 			if (!BoxLangAjax.proxies) {
 				BoxLangAjax.proxies = {};
 			}
-			BoxLangAjax.proxies[jsClassName] = proxyInstance;
+			BoxLangAjax.proxies[jsClassName] = CFCProxy;
 
-			return proxyInstance;
+			return CFCProxy;
 		},
 
 		/**
@@ -237,15 +238,15 @@
 	window.BXUICompat.AjaxProxy = {
 		/**
 		 * Create/register a CFC proxy class (CF-compatible API).
-		 * Returns the constructor function (or prototype if isPrototype=true).
+		 * Returns the constructor function (or the prototype if isPrototype=true).
 		 */
 		init: function (cfcPath, jsClassName, isPrototype) {
-			var proxy = BoxLangAjax.components.ajaxproxy.createCFCProxy(
+			var proxyClass = BoxLangAjax.components.ajaxproxy.createCFCProxy(
 				cfcPath,
 				jsClassName,
 			);
-			if (isPrototype) return proxy;
-			return window[jsClassName || cfcPath.split(".").pop()];
+			if (isPrototype) return proxyClass.prototype;
+			return proxyClass;
 		},
 
 		/**

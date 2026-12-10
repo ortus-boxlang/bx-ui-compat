@@ -55,7 +55,11 @@ describe("ajaxproxy.js", () => {
 				});
 				vi.spyOn(globalThis, "fetch").mockResolvedValue(mockResponse);
 
-				const p = proxy.createCFCProxy("com.example.Svc", "Svc");
+				const ProxyClass = proxy.createCFCProxy(
+					"com.example.Svc",
+					"Svc",
+				);
+				const p = new ProxyClass();
 				const result = await p.callMethod("getData", { id: "1" });
 				expect(result).toEqual({ id: 1 });
 
@@ -69,7 +73,7 @@ describe("ajaxproxy.js", () => {
 				});
 				vi.spyOn(globalThis, "fetch").mockResolvedValue(mockResponse);
 
-				const p = proxy.createCFCProxy("com.test.A", "AProxy");
+				const p = new (proxy.createCFCProxy("com.test.A", "AProxy"))();
 				const cb = vi.fn();
 
 				await new Promise((resolve) => {
@@ -89,7 +93,7 @@ describe("ajaxproxy.js", () => {
 				);
 				window.BoxLangAjax.config.retryAttempts = 1;
 
-				const p = proxy.createCFCProxy("com.test.B", "BProxy");
+				const p = new (proxy.createCFCProxy("com.test.B", "BProxy"))();
 				const errCb = vi.fn();
 
 				await new Promise((resolve) => {
@@ -105,7 +109,7 @@ describe("ajaxproxy.js", () => {
 			});
 
 			it("proxy.setTimeout and setRetryAttempts are chainable", () => {
-				const p = proxy.createCFCProxy("com.test.C", "CProxy");
+				const p = new (proxy.createCFCProxy("com.test.C", "CProxy"))();
 				expect(p.setTimeout(5000)).toBe(p);
 				expect(p.timeout).toBe(5000);
 				expect(p.setRetryAttempts(5)).toBe(p);
@@ -119,7 +123,7 @@ describe("ajaxproxy.js", () => {
 						headers: { "content-type": "application/json" },
 					}),
 				);
-				const p = proxy.createCFCProxy("com.test.S", "SP2");
+				const p = new (proxy.createCFCProxy("com.test.S", "SP2"))();
 				const cb = vi.fn();
 				p.setCallbackHandler(cb);
 				await p.callMethod("doStuff");
@@ -132,7 +136,7 @@ describe("ajaxproxy.js", () => {
 					new Error("boom"),
 				);
 				window.BoxLangAjax.config.retryAttempts = 1;
-				const p = proxy.createCFCProxy("com.test.E", "EP2");
+				const p = new (proxy.createCFCProxy("com.test.E", "EP2"))();
 				const eh = vi.fn();
 				p.setErrorHandler(eh);
 				await expect(p.callMethod("fail")).rejects.toThrow("boom");
@@ -142,25 +146,25 @@ describe("ajaxproxy.js", () => {
 			});
 
 			it("proxy.setHTTPMethod changes default HTTP method", () => {
-				const p = proxy.createCFCProxy("com.test.H", "HP");
+				const p = new (proxy.createCFCProxy("com.test.H", "HP"))();
 				p.setHTTPMethod("GET");
 				expect(p.httpMethod).toBe("GET");
 			});
 
 			it("proxy.setQueryFormat stores query format", () => {
-				const p = proxy.createCFCProxy("com.test.Q", "QP");
+				const p = new (proxy.createCFCProxy("com.test.Q", "QP"))();
 				p.setQueryFormat("column");
 				expect(p.queryFormat).toBe("column");
 			});
 
 			it("proxy.setReturnFormat stores return format", () => {
-				const p = proxy.createCFCProxy("com.test.R", "RP");
+				const p = new (proxy.createCFCProxy("com.test.R", "RP"))();
 				p.setReturnFormat("wddx");
 				expect(p.returnFormat).toBe("wddx");
 			});
 
 			it("proxy.setSyncMode warns and returns this", () => {
-				const p = proxy.createCFCProxy("com.test.Y", "YP");
+				const p = new (proxy.createCFCProxy("com.test.Y", "YP"))();
 				const warnSpy = vi
 					.spyOn(console, "warn")
 					.mockImplementation(() => {});
@@ -173,7 +177,7 @@ describe("ajaxproxy.js", () => {
 			});
 
 			it("setters are chainable", () => {
-				const p = proxy.createCFCProxy("com.test.CC", "CCP");
+				const p = new (proxy.createCFCProxy("com.test.CC", "CCP"))();
 				const ret = p
 					.setQueryFormat("column")
 					.setCallbackHandler(() => {})
@@ -348,13 +352,30 @@ describe("ajaxproxy.js", () => {
 	});
 
 	describe("BXUICompat.AjaxProxy facade", () => {
-		it("init creates and returns proxy", () => {
-			const result = window.BXUICompat.AjaxProxy.init(
+		it("init creates and returns an instantiable constructor", () => {
+			const ProxyClass = window.BXUICompat.AjaxProxy.init(
 				"com.facade.Test",
 				"FacadeTest",
 			);
-			expect(result).toBeDefined();
-			expect(window.FacadeTest).toBeDefined();
+			expect(ProxyClass).toBeDefined();
+			expect(typeof ProxyClass).toBe("function");
+			expect(window.FacadeTest).toBe(ProxyClass);
+
+			// Adobe semantics: `new objX()` must work
+			const instance = new ProxyClass();
+			expect(instance.cfcPath).toBe("com.facade.Test");
+			expect(typeof instance.callMethod).toBe("function");
+			expect(typeof instance.setCallbackHandler).toBe("function");
+		});
+
+		it("init returns prototype when isPrototype=true", () => {
+			const proto = window.BXUICompat.AjaxProxy.init(
+				"com.facade.Test2",
+				"FacadeTest2",
+				true,
+			);
+			expect(proto).toBeDefined();
+			expect(typeof proto.callMethod).toBe("function");
 		});
 
 		it("invoke calls fetchContent with proper form data", async () => {

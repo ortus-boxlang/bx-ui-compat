@@ -1100,7 +1100,7 @@ class extends="BaseUIComponent" {
 		if( len( methodName ) > 0 && len( argsStr ) > 0 ){
 			// Try to get method parameter names from metadata for positional mapping
 			try {
-				var meta = getComponentMetadata( dirPath );
+				var meta = getClassMetadata( dirPath );
 				if( !isNull( meta ) && structKeyExists( meta, "functions" ) ){
 					for( var fn in meta.functions ){
 						if( fn.name == methodName && structKeyExists( fn, "parameters" ) ){

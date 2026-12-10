@@ -46,6 +46,8 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		Files.writeString( Paths.get( "./services/TestService.cfc" ), "component { function initialize() { return true; } }" );
 		Files.writeString( Paths.get( "./services/ArgsService.cfc" ),
 		    "component { function init( required string apiKey ) { variables.apiKey = arguments.apiKey; } function getData() { return 1; } }" );
+		Files.writeString( Paths.get( "./services/RemoteService.cfc" ),
+		    "component { remote function insert_min() { return 1; } remote function update() { return 2; } remote function delete( required numeric id ) { return id; } }" );
 
 		Files.writeString( Paths.get( "./mycomponent.cfc" ), "component { function getData() { return 1; } }" );
 		Files.writeString( Paths.get( "./userservice.cfc" ), "component { function getUsers() { return []; } }" );
@@ -97,9 +99,8 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		assertThat( output ).contains( "<script type=\"text/javascript\">" );
 		assertThat( output ).contains( "window.UserService" );
 		assertThat( output ).contains( "cfcPath = '/myapp/components/UserService.cfc'" );
-		assertThat( output ).contains( "BXCFCProxy" );
-		assertThat( output ).contains( "DOMContentLoaded" );
 		assertThat( output ).contains( "callMethod" );
+		assertThat( output ).contains( "prototype.setCallbackHandler" );
 	}
 
 	@DisplayName( "It can create a CFC proxy with custom class name" )
@@ -117,7 +118,32 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		String output = variables.getAsString( Key.of( "result" ) );
 		assertThat( output ).contains( "window.MyDataProxy" );
 		assertThat( output ).contains( "cfcPath = '/services/DataService.cfc'" );
-		assertThat( output ).contains( "BXCFCProxy" );
+		assertThat( output ).contains( "function MyDataProxy()" );
+	}
+
+	@DisplayName( "It generates per-method functions on the prototype for remote CFC methods" )
+	@Test
+	public void testRemoteMethodsOnPrototype() {
+		runtime.executeSource(
+		    """
+		    bx:ajaxproxy cfc="services.RemoteService" jsclassname="RemoteProxy" {
+		    }
+		    result = getBoxContext().getBuffer().toString()
+		    """,
+		    context
+		);
+
+		String output = variables.getAsString( Key.of( "result" ) );
+		assertThat( output ).contains( "function RemoteProxy()" );
+		assertThat( output ).contains( "window.RemoteProxy" );
+		assertThat( output ).contains( "RemoteProxy.prototype.insert_min" );
+		assertThat( output ).contains( "RemoteProxy.prototype.update" );
+		assertThat( output ).contains( "RemoteProxy.prototype.delete" );
+		assertThat( output ).contains( "RemoteProxy.prototype.setCallbackHandler" );
+		assertThat( output ).contains( "RemoteProxy.prototype.callMethod" );
+		// Must be an instantiable constructor, not an instance assignment
+		assertThat( output ).contains( "window.RemoteProxy = RemoteProxy" );
+		assertThat( output ).doesNotContain( "new RemoteProxy()" );
 	}
 
 	@DisplayName( "It can execute bind expressions for CFC methods" )
@@ -193,7 +219,7 @@ public class AjaxProxyTest extends BaseIntegrationTest {
 		String output = variables.getAsString( Key.of( "result" ) );
 		// Should contain both the proxy class definition and bind execution
 		assertThat( output ).contains( "window.TestProxy" );
-		assertThat( output ).contains( "BXCFCProxy" );
+		assertThat( output ).contains( "function TestProxy()" );
 		assertThat( output ).contains( "fetch('/services/TestService.cfc'" );
 	}
 
